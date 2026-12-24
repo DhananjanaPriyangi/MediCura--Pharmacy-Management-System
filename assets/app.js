@@ -1,26 +1,10 @@
 // name|category|price|stock|min stock|days to expiry|daily sales|photo
-const meds = `Panadol 500mg|Pain Relief|10|80|100|185|25|panadol
-Amoxicillin 500mg|Antibiotic|50|120|60|6|8|amoxicillin
-Cetirizine 10mg|Allergy|35|200|50|19|7|cetirizine
-Omeprazole 20mg|Gastric|60|80|60|265|6|omeprazole
-Vitamin C 500mg|Vitamins|40|150|50|9|12|vitaminc
-Ibuprofen 200mg|Pain Relief|45|90|80|300|10|ibuprofen
-Aspirin 75mg|Cardiac|8|300|100|400|9|aspirin
-Atorvastatin 10mg|Cardiac|55|140|50|320|5|atorvastatin
-Losartan 25mg|Cardiac|48|35|60|210|6|losartan
-Metformin 500mg|Diabetes|15|400|150|350|20|metformin
-Gliclazide 80mg|Diabetes|22|45|80|240|6|gliclazide
-Azithromycin 200mg/5ml|Antibiotic|120|60|30|150|3|azithromycin
-Ciprofloxacin 500mg|Antibiotic|65|25|40|90|3|ciprofloxacin
-Loratadine 10mg|Allergy|28|110|40|220|4|loratadine
-Montelukast 10mg|Respiratory|70|75|30|190|3|montelukast
-Vicks Cough Syrup 100ml|Respiratory|380|22|25|45|3|cough
-Domperidone 10mg|Gastric|12|180|60|330|8|domperidone
-Jeevanee ORS Sachet|Gastric|35|500|150|500|22|ors
-Multivitamin|Vitamins|25|220|60|270|6|multivitamin
-Dettol Antiseptic Liquid|First Aid|290|40|15|600|2|dettol`.split('\n').map(l => { const [name,cat,price,stock,min,days,daily,img] = l.split('|'); return {name,cat,price:+price,stock:+stock,min:+min,days:+days,daily:+daily,img}; });
+let meds = [], totals = {today: 0, month: 0};
+const role = document.body.dataset.role;
+const canEdit = role === 'Admin' || role === 'Inventory';
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const colors = {'Pain Relief':'#1565c0',Antibiotic:'#00897b',Allergy:'#6a4bc4',Gastric:'#8e3a9d',Vitamins:'#e67e22',Cardiac:'#c0392b',Diabetes:'#2e7d32',Respiratory:'#0288d1','First Aid':'#546e7a'};
-const pic = m => `assets/med/${m.img}.jpg`;
+const pic = m => m.img ? `assets/med/${encodeURIComponent(m.img)}.jpg` : 'assets/favicon.png';
 const thumb = m => `<img class="thumb" src="${pic(m)}" alt="">`;
 let cart = {}, category = 'All';
 const rs = n => 'Rs. ' + n.toLocaleString('en-IN');
@@ -41,10 +25,10 @@ const donut = () => { const n = meds.length, out = meds.filter(m => !m.stock).le
 const tiles = sell => `<div class="chips">${['All',...Object.keys(colors)].map(c => `<button class="${c === category ? 'on' : ''}" data-cat="${c}">${c}</button>`).join('')}</div><div class="grid">${meds.map((m,i) => category !== 'All' && m.cat !== category ? '' : `<button class="tile" data-i="${i}" data-name="${m.name.toLowerCase()}" ${sell && m.stock ? '' : sell ? 'disabled' : ''}><img src="${pic(m)}" alt=""><b>${m.name}</b><strong>${rs(m.price)}</strong><small>${m.stock} in stock</small>${tag(m)}</button>`).join('')}</div>`;
 const low = () => meds.filter(m => m.daily*14 > m.stock);
 const views = {
-  dashboard: ['Dashboard', () => stat('🛒','Rs. 98,750',"Today's sales") + stat('📈','Rs. 2,45,000','This month') + stat('💊',meds.length,'Medicines') + stat('⚠️',low().length,'Need restocking') + card('Sales overview', chart(), 8) + card('Inventory status', donut(), 4) + card('Expiring soon', expiry(), 4) + card('Top selling', list([...meds].sort((a,b) => b.daily-a.daily).slice(0,5).map(m => [m, `<b>${m.daily}/day</b>`])), 4) + card('Recent activity', '<ul class="feed"><li>New sale completed<small>2 min ago</small></li><li>Stock updated<small>5 min ago</small></li><li>Purchase order placed<small>10 min ago</small></li></ul>', 4)],
-  medicines: ['Medicine Management', () => card('All medicines', tiles(false))],
+  dashboard: ['Dashboard', () => stat('🛒',rs(totals.today),"Today's sales") + stat('📈',rs(totals.month),'This month') + stat('💊',meds.length,'Medicines') + stat('⚠️',low().length,'Need restocking') + card('Sales overview', chart(), 8) + card('Inventory status', donut(), 4) + card('Expiring soon', expiry(), 4) + card('Top selling', list([...meds].sort((a,b) => b.daily-a.daily).slice(0,5).map(m => [m, `<b>${m.daily}/day</b>`])), 4) + card('Recent activity', '<ul class="feed"><li>New sale completed<small>2 min ago</small></li><li>Stock updated<small>5 min ago</small></li><li>Purchase order placed<small>10 min ago</small></li></ul>', 4)],
+  medicines: ['Medicine Management', () => (canEdit ? card('Add or edit a medicine', form()) : '') + card('All medicines', tiles(false))],
   sales: ['Point of Sale', () => card('Choose medicines', tiles(true), 8) + card('Current bill', '<div id="bill"></div>', 4)],
-  inventory: ['Inventory Management', () => card('Stock levels', table(['','Medicine','Category','Price','Stock','Expiry','Status'], meds.map(m => [thumb(m),m.name,m.cat,rs(m.price),m.stock,date(m.days),tag(m)])))],
+  inventory: ['Inventory Management', () => card('Stock levels', table(['','Medicine','Category','Price','Stock','Expiry','Status'], meds.map(m => [thumb(m),m.name,m.cat,rs(m.price),m.stock,m.days === 9999 ? '-' : date(m.days),tag(m)])))],
   expiry: ['Expiry Alerts', () => card(`${soon().length} medicines expire within 60 days`, expiry())],
   purchasing: ['Purchasing Management', () => card('Purchase orders', table(['PO #','Supplier','Status','Total'], [['PO-001','HealthCare Ltd.','<span class="badge bg-warning text-dark">Pending</span>',rs(25000)],['PO-002','MediPlus Co.','<span class="badge bg-success">Received</span>',rs(18500)],['PO-003','Pharma Traders','<span class="badge bg-success">Received</span>',rs(32700)]]))],
   reports: ['Reports & Analytics', () => stat('💰','Rs. 2,45,000','Total sales') + stat('📊','Rs. 1,20,000','Profit') + stat('🚀','38%','Growth') + stat('🧾','312','Bills') + card('Sales trend', chart(), 8) + card('Stock health', donut(), 4)],
@@ -65,9 +49,31 @@ function show() {
   filter();
 }
 $(document).on('click', '.chips button', function () { category = $(this).data('cat'); show(); })
-  .on('click', '.tile', function () { if (location.hash === '#sales') add($(this).data('i'), 1); })
+  .on('click', '.tile', function () { const i = $(this).data('i'); if (location.hash === '#sales') add(i, 1); else if (canEdit && location.hash === '#medicines') fill(meds[i]); })
   .on('click', '.qty', function () { add($(this).data('i'), $(this).data('d')); })
-  .on('click', '#pay', () => { for (const i in cart) meds[i].stock -= cart[i]; cart = {}; show(); $('#bill').prepend('<div class="alert alert-success">Sale completed.</div>'); })
+  .on('click', '#pay', function () {
+    $(this).prop('disabled', true);
+    const items = {}; for (const i in cart) items[meds[i].id] = cart[i];
+    $.post('api/sale.php', {items}, null, 'json').done(r => { cart = {}; load(() => $('#bill').prepend(`<div class="alert alert-success">Sale #${r.sale} saved.</div>`)); }).fail(fail);
+  })
+  .on('submit', '#medForm', function (e) { e.preventDefault(); $.post('api/medicines.php', $(this).serialize(), null, 'json').done(() => load()).fail(fail); })
+  .on('click', '#remove', () => { if (window.confirm('Remove this medicine?')) $.post('api/medicines.php', {action: 'delete', id: $('#medForm [name=id]').val()}, null, 'json').done(() => load()).fail(fail); })
+  .on('click', '#reset', () => show())
   .on('input', '#search', () => { if (!$('.tile').length && $('.side a[href="#medicines"]').length) location.hash = 'medicines'; else filter(); });
 $('#today').text(date(0));
-$(window).on('hashchange', show); show();
+const fail = x => { alert(x.responseJSON?.message || 'Could not save. Check MySQL and import step2.sql.'); $('#pay').prop('disabled', false); };
+const field = (label, name, type, col = 2) => `<div class="col-md-${col}"><label class="form-label">${label}</label><input class="form-control" name="${name}" type="${type}" ${type === 'number' ? 'min="0" step="any"' : ''} required></div>`;
+const form = () => `<form id="medForm" class="row g-2 align-items-end"><input type="hidden" name="id" value="0">${field('Name','name','text',3)}<div class="col-md-2"><label class="form-label">Category</label><select class="form-select" name="category">${Object.keys(colors).map(c => `<option>${c}</option>`).join('')}</select></div>${field('Price (Rs.)','price','number')}${field('Minimum stock','min','number')}<div class="col-md-3 new">${field('Opening stock','stock','number',12)}</div><div class="col-md-3 new">${field('Expiry date','expiry','date',12)}</div><div class="col-12"><button class="btn btn-primary">Save medicine</button> <button type="button" id="reset" class="btn btn-light">Clear</button> <button type="button" id="remove" class="btn btn-outline-danger d-none">Remove</button><small class="ms-2">Click a card below to edit it.</small></div></form>`;
+function fill(m) {
+  const f = $('#medForm')[0];
+  for (const [k, v] of Object.entries({id: m.id, name: m.name, category: m.cat, price: m.price, min: m.min})) f.elements[k].value = $('<textarea>').html(v).text();
+  $('.new').hide().find('input').prop('disabled', true); $('#remove').removeClass('d-none'); f.scrollIntoView({behavior: 'smooth'});
+}
+function load(then) {
+  $.getJSON('api/medicines.php').done(r => {
+    totals = r.totals;
+    meds = r.medicines.map(m => ({id: +m.id, name: esc(m.name), cat: esc(m.cat), price: +m.price, stock: +m.stock, min: +m.min, days: m.days === null ? 9999 : +m.days, daily: +m.daily, img: m.img}));
+    show(); if (then) then();
+  }).fail(() => $('#view').html('<div class="alert alert-danger">Cannot load data. Start MySQL and import step2.sql.</div>'));
+}
+$(window).on('hashchange', show); load();
