@@ -1,0 +1,40 @@
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI",system-ui,sans-serif;color:#0a2559;min-height:100vh;background:linear-gradient(90deg,#f4f9ffee 0,#f4f9ffb3 30%,#f4f9ff00 50%),url(pharmacy.jpg) center/cover fixed #dcebff}
+main{min-height:100vh;display:flex;align-items:center;justify-content:space-between;gap:32px;padding:24px 4vw 24px 7vw}
+svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hero>*{animation:rise .7s both}
+.logo{display:block;width:min(320px,30vw);margin-bottom:28px}
+.hero h2{font-size:30px;line-height:1.3;animation-delay:.15s}
+.hero p{margin:14px 0 26px;font-size:17px;animation-delay:.3s}
+.hero ul{display:flex;gap:16px;list-style:none;animation-delay:.45s}
+.hero li{width:108px;padding:16px 8px;text-align:center;font-size:13px;font-weight:600;border-radius:14px;background:#ffffffa6;box-shadow:0 8px 20px #0a25591a;animation:float 4s ease-in-out infinite}
+.hero li:nth-child(2){animation-delay:.5s}.hero li:nth-child(3){animation-delay:1s}
+.hero li svg{display:block;margin:0 auto 10px;width:36px;height:36px;color:#0b5ed7}
+form{width:100%;max-width:450px;flex:none;padding:24px 40px;border-radius:24px;background:#fffffff0;box-shadow:0 24px 60px #0a255933;animation:slide .8s cubic-bezier(.2,.8,.2,1) both}
+form.shake{animation:shake .4s}
+.badge{width:76px;height:76px;margin:0 auto 10px;border-radius:50%;display:grid;place-items:center;background:#dbe9ff;color:#0b5ed7;animation:pulse 2.5s infinite}
+.badge svg{width:36px;height:36px;stroke-width:2.2}
+h1{font-size:28px;text-align:center}
+.tag{text-align:center;color:#4b628c;font-size:14px;margin:4px 0 18px}
+.field{display:flex;align-items:center;gap:10px;padding:0 14px;margin-bottom:12px;border:1px solid #c3d5f2;border-radius:10px;color:#1c4f9c;transition:.2s}
+.field:focus-within{border-color:#0b5ed7;box-shadow:0 0 0 4px #0b5ed726}
+.field input{flex:1;min-width:0;border:0;outline:0;background:none;padding:13px 0;font:inherit;color:#0a2559}
+button{font-family:inherit;cursor:pointer}
+#toggle,.link{border:0;background:none;color:#0b5ed7}
+#toggle{display:flex}
+.row{display:flex;justify-content:space-between;align-items:center;font-size:14px}
+.link{font-size:13px;font-weight:600}
+#error{min-height:20px;margin:4px 0;font-size:13px;text-align:center;color:#b42318}
+.go{width:100%;display:flex;justify-content:center;align-items:center;gap:10px;padding:12px;border-radius:10px;font-size:16px;font-weight:600;transition:transform .2s,box-shadow .2s}
+.go{border:0;color:#fff;background:#0862d0}
+.go:hover{transform:translateY(-2px);box-shadow:0 10px 20px #0b5ed740}
+.foot{text-align:center;font-size:13px;margin-top:14px;color:#4b628c}
+@keyframes rise{from{opacity:0;transform:translateY(24px)}}
+@keyframes slide{from{opacity:0;transform:translateX(60px)}}
+@keyframes float{50%{transform:translateY(-8px)}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #0b5ed74d}100%{box-shadow:0 0 0 16px #0b5ed700}}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@media(max-width:860px){main{flex-direction:column;justify-content:center;padding:24px 16px}.logo{width:220px;margin:0 auto 12px}.hero{text-align:center}.hero h2{font-size:21px}.hero p{margin:8px 0}.hero ul{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(min-width:861px){main{display:grid;grid-template-columns:59fr 37fr 4fr;gap:0;padding:24px 0}.hero{padding-left:7vw}form{max-width:620px;justify-self:stretch}}
+@media(min-width:1600px) and (min-height:850px){.hero,form{zoom:1.2}}
