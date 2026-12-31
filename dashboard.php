@@ -2,9 +2,9 @@
 require 'config.php';
 if (!isset($_SESSION['user'])) { header('Location: index.php'); exit; }
 $user = $_SESSION['user'];
-$all = ['dashboard'=>'Dashboard','medicines'=>'Medicines','sales'=>'Sales','inventory'=>'Inventory','expiry'=>'Expiry Alerts','purchasing'=>'Purchasing','reports'=>'Reports','intelligence'=>'Intelligence'];
-$allow = ['Admin'=>array_keys($all), 'Pharmacist'=>['dashboard','medicines','inventory','expiry'],
-  'Cashier'=>['dashboard','sales'], 'Inventory'=>['dashboard','medicines','inventory','expiry','purchasing']];
+$all = ['dashboard'=>'Dashboard','medicines'=>'Medicines','sales'=>'Sales','customers'=>'Customers','inventory'=>'Inventory','expiry'=>'Expiry Alerts','purchasing'=>'Purchasing','reports'=>'Reports','intelligence'=>'Intelligence'];
+$allow = ['Admin'=>array_keys($all), 'Pharmacist'=>['dashboard','medicines','inventory','expiry','customers'],
+  'Cashier'=>['dashboard','sales','customers'], 'Inventory'=>['dashboard','medicines','inventory','expiry','purchasing']];
 ?>
 <!doctype html>
 <html lang="en">
@@ -25,10 +25,10 @@ $allow = ['Admin'=>array_keys($all), 'Pharmacist'=>['dashboard','medicines','inv
   <header class="top"><input id="search" class="form-control" type="search" placeholder="Search medicines..." aria-label="Search medicines">
     <span class="who"><b><?= htmlspecialchars(substr($user['name'],0,1)) ?></b><?= htmlspecialchars($user['name']) ?> · <?= $user['role'] ?></span></header>
   <div class="banner"><div><small id="today"></small><h1 id="title"></h1><p>Smarter Pharmacy. Better Healthcare.</p></div></div>
-  <p class="demo">Medicines, stock, sales and purchasing are saved in MySQL. Charts and reports are still sample figures.</p>
+  <p class="demo">Medicines, stock, sales, purchasing and customers are saved in MySQL. Charts and reports are still sample figures.</p>
   <div id="view"></div>
 </main>
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="assets/app.js?v=6"></script>
+<script src="assets/app.js?v=7"></script>
 </body>
 </html>

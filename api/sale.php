@@ -5,8 +5,9 @@ $items = $_POST['items'] ?? [];
 if (!is_array($items) || !$items) stop(400, 'The bill is empty.');
 $db->begin_transaction();
 $user = $_SESSION['user']['id'];
-$q = $db->prepare("INSERT INTO sales (user_id, payment_method, total) VALUES (?, 'Cash', 0)");
-$q->bind_param('i', $user); $q->execute();
+$customer = (int)($_POST['customer'] ?? 0) ?: null;
+$q = $db->prepare("INSERT INTO sales (user_id, customer_id, payment_method, total) VALUES (?, ?, 'Cash', 0)");
+$q->bind_param('ii', $user, $customer); $q->execute();
 $sale = $db->insert_id; $total = 0;
 foreach ($items as $id => $qty) {
     $id = (int)$id; $need = (int)$qty;

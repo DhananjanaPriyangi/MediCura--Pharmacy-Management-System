@@ -27,10 +27,11 @@ const low = () => meds.filter(m => m.daily*14 > m.stock);
 const views = {
   dashboard: ['Dashboard', () => stat('🛒',rs(totals.today),"Today's sales") + stat('📈',rs(totals.month),'This month') + stat('💊',meds.length,'Medicines') + stat('⚠️',low().length,'Need restocking') + card('Sales overview', chart(), 8) + card('Inventory status', donut(), 4) + card('Expiring soon', expiry(), 4) + card('Top selling', list([...meds].sort((a,b) => b.daily-a.daily).slice(0,5).map(m => [m, `<b>${m.daily}/day</b>`])), 4) + card('Recent activity', '<ul class="feed"><li>New sale completed<small>2 min ago</small></li><li>Stock updated<small>5 min ago</small></li><li>Purchase order placed<small>10 min ago</small></li></ul>', 4)],
   medicines: ['Medicine Management', () => (canEdit ? card('Add or edit a medicine', form()) : '') + card('All medicines', tiles(false))],
-  sales: ['Point of Sale', () => card('Choose medicines', tiles(true), 8) + card('Current bill', '<div id="bill"></div>', 4)],
+  sales: ['Point of Sale', () => card('Choose medicines', tiles(true), 8) + card('Current bill', '<select id="buyer" class="form-select mb-2" aria-label="Customer"><option value="0">Walk-in customer</option></select><div id="bill"></div>', 4)],
   inventory: ['Inventory Management', () => card('Stock levels', table(['','Medicine','Category','Price','Stock','Expiry','Status'], meds.map(m => [thumb(m),m.name,m.cat,rs(m.price),m.stock,m.days === 9999 ? '-' : date(m.days),tag(m)])))],
   expiry: ['Expiry Alerts', () => card(`${soon().length} medicines expire within 60 days`, expiry())],
   purchasing: ['Purchasing Management', () => card('Suppliers', '<div id="suppliers">Loading...</div>') + card('New purchase order', '<div id="order"></div>') + card('Purchase orders', '<div id="orders"></div>')],
+  customers: ['Customer Records', () => card('Add or edit a customer', '<form id="custForm" class="row g-2"><input type="hidden" name="id" value="0"><div class="col-md"><input class="form-control" name="name" placeholder="Customer name" aria-label="Customer name" required></div><div class="col-md"><input class="form-control" name="phone" placeholder="Phone number" aria-label="Phone number" required></div><div class="col-md-auto"><button class="btn btn-primary">Save customer</button></div></form>') + card('Customers', '<div id="customers">Loading...</div>') + card('Purchase history', '<div id="history">Click History beside a customer.</div>')],
   reports: ['Reports & Analytics', () => stat('💰','Rs. 2,45,000','Total sales') + stat('📊','Rs. 1,20,000','Profit') + stat('🚀','38%','Growth') + stat('🧾','312','Bills') + card('Sales trend', chart(), 8) + card('Stock health', donut(), 4)],
   intelligence: ['Smart Recommendations', () => card('Restock to cover 14 days of sales', table(['','Medicine','Stock','Daily sales','Suggested order'], low().map(m => [thumb(m),m.name,m.stock,m.daily,`<b>${m.daily*14-m.stock} units</b>`])))]
 };
@@ -46,6 +47,7 @@ function show() {
   $('.side a').removeClass('on'); $(`.side a[href="#${k}"]`).addClass('on');
   $('#title').text(views[k][0]); $('#view').html(`<div class="row g-3">${views[k][1]()}</div>`);
   if (k === 'sales') bill();
+  if (k === 'sales' || k === 'customers') customerList();
   if (k === 'purchasing') purchasing();
   filter();
 }
@@ -55,7 +57,7 @@ $(document).on('click', '.chips button', function () { category = $(this).data('
   .on('click', '#pay', function () {
     $(this).prop('disabled', true);
     const items = {}; for (const i in cart) items[meds[i].id] = cart[i];
-    $.post('api/sale.php', {items}, null, 'json').done(r => { cart = {}; load(() => $('#bill').prepend(`<div class="alert alert-success">Sale #${r.sale} saved.</div>`)); }).fail(fail);
+    $.post('api/sale.php', {items, customer: buyer}, null, 'json').done(r => { cart = {}; buyer = 0; load(() => $('#bill').prepend(`<div class="alert alert-success">Sale #${r.sale} saved.</div>`)); }).fail(fail);
   })
   .on('submit', '#medForm', function (e) { e.preventDefault(); $.post('api/medicines.php', $(this).serialize(), null, 'json').done(() => load()).fail(fail); })
   .on('click', '#remove', () => { if (window.confirm('Remove this medicine?')) $.post('api/medicines.php', {action: 'delete', id: $('#medForm [name=id]').val()}, null, 'json').done(() => load()).fail(fail); })
@@ -100,3 +102,19 @@ $(document).on('submit', '.post', function (e) {
   const s = suppliers[$(this).data('i')], f = $('#suppliers form')[0];
   for (const k of ['id','name','contact','address','lead_days']) f.elements[k].value = s[k] ?? '';
 });
+
+let buyer = 0, customers = [];
+function customerList() {
+  $.getJSON('api/customers.php').done(rows => {
+    customers = rows;
+    $('#buyer').append(rows.map(c => `<option value="${c.id}">${esc(c.name)} (${esc(c.phone)})</option>`).join('')).val(buyer);
+    $('#customers').html(rows.length ? table(['Name','Phone','Visits','Total spent',''], rows.map((c,i) => [esc(c.name), esc(c.phone), c.visits, rs(+c.spent), `<button class="btn btn-sm btn-light cust-edit" data-i="${i}">Edit</button> <button class="btn btn-sm btn-primary cust-history" data-i="${i}">History</button>`])) : '<p>No customers yet.</p>');
+  }).fail(fail);
+}
+$(document).on('change', '#buyer', function () { buyer = +this.value; })
+  .on('submit', '#custForm', function (e) { e.preventDefault(); $.post('api/customers.php', $(this).serialize(), null, 'json').done(() => show()).fail(fail); })
+  .on('click', '.cust-edit', function () { const c = customers[$(this).data('i')], f = $('#custForm')[0]; for (const k of ['id','name','phone']) f.elements[k].value = c[k]; f.scrollIntoView(); })
+  .on('click', '.cust-history', function () {
+    const c = customers[$(this).data('i')];
+    $.getJSON('api/customers.php', {id: c.id}).done(rows => $('#history').html(`<h3 class="h6">${esc(c.name)}</h3>` + (rows.length ? table(['Sale','Date','Medicine','Qty','Amount'], rows.map(r => [r.sale, r.date, esc(r.medicine), r.quantity, rs(+r.amount)])) : '<p>No purchases yet.</p>'))).fail(fail);
+  });
