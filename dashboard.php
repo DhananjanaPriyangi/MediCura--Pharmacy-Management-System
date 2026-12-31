@@ -25,10 +25,10 @@ $allow = ['Admin'=>array_keys($all), 'Pharmacist'=>['dashboard','medicines','inv
   <header class="top"><input id="search" class="form-control" type="search" placeholder="Search medicines..." aria-label="Search medicines">
     <span class="who"><b><?= htmlspecialchars(substr($user['name'],0,1)) ?></b><?= htmlspecialchars($user['name']) ?> · <?= $user['role'] ?></span></header>
   <div class="banner"><div><small id="today"></small><h1 id="title"></h1><p>Smarter Pharmacy. Better Healthcare.</p></div></div>
-  <p class="demo">Medicines, stock and sales are saved in MySQL. Charts, purchasing and reports are still sample figures.</p>
+  <p class="demo">Medicines, stock, sales and purchasing are saved in MySQL. Charts and reports are still sample figures.</p>
   <div id="view"></div>
 </main>
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="assets/app.js?v=5"></script>
+<script src="assets/app.js?v=6"></script>
 </body>
 </html>

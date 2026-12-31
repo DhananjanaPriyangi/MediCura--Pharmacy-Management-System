@@ -30,7 +30,7 @@ const views = {
   sales: ['Point of Sale', () => card('Choose medicines', tiles(true), 8) + card('Current bill', '<div id="bill"></div>', 4)],
   inventory: ['Inventory Management', () => card('Stock levels', table(['','Medicine','Category','Price','Stock','Expiry','Status'], meds.map(m => [thumb(m),m.name,m.cat,rs(m.price),m.stock,m.days === 9999 ? '-' : date(m.days),tag(m)])))],
   expiry: ['Expiry Alerts', () => card(`${soon().length} medicines expire within 60 days`, expiry())],
-  purchasing: ['Purchasing Management', () => card('Purchase orders', table(['PO #','Supplier','Status','Total'], [['PO-001','HealthCare Ltd.','<span class="badge bg-warning text-dark">Pending</span>',rs(25000)],['PO-002','MediPlus Co.','<span class="badge bg-success">Received</span>',rs(18500)],['PO-003','Pharma Traders','<span class="badge bg-success">Received</span>',rs(32700)]]))],
+  purchasing: ['Purchasing Management', () => card('Suppliers', '<div id="suppliers">Loading...</div>') + card('New purchase order', '<div id="order"></div>') + card('Purchase orders', '<div id="orders"></div>')],
   reports: ['Reports & Analytics', () => stat('💰','Rs. 2,45,000','Total sales') + stat('📊','Rs. 1,20,000','Profit') + stat('🚀','38%','Growth') + stat('🧾','312','Bills') + card('Sales trend', chart(), 8) + card('Stock health', donut(), 4)],
   intelligence: ['Smart Recommendations', () => card('Restock to cover 14 days of sales', table(['','Medicine','Stock','Daily sales','Suggested order'], low().map(m => [thumb(m),m.name,m.stock,m.daily,`<b>${m.daily*14-m.stock} units</b>`])))]
 };
@@ -46,6 +46,7 @@ function show() {
   $('.side a').removeClass('on'); $(`.side a[href="#${k}"]`).addClass('on');
   $('#title').text(views[k][0]); $('#view').html(`<div class="row g-3">${views[k][1]()}</div>`);
   if (k === 'sales') bill();
+  if (k === 'purchasing') purchasing();
   filter();
 }
 $(document).on('click', '.chips button', function () { category = $(this).data('cat'); show(); })
@@ -77,3 +78,25 @@ function load(then) {
   }).fail(() => $('#view').html('<div class="alert alert-danger">Cannot load data. Start MySQL and import step2.sql.</div>'));
 }
 $(window).on('hashchange', show); load();
+
+let suppliers = [];
+const input = (name, label, type = 'text', extra = 'required') => `<input class="form-control" name="${name}" type="${type}" placeholder="${label}" aria-label="${label}" ${extra}>`;
+const cols = items => items.map(x => `<div class="col-md">${x}</div>`).join('');
+const select = (name, rows) => `<select class="form-select" name="${name}" aria-label="${name}" required><option value="">Choose ${name}</option>${rows.map(r => `<option value="${r.id}">${r.name}</option>`).join('')}</select>`;
+function purchasing() {
+  $.getJSON('api/purchases.php').done(r => {
+    suppliers = r.suppliers;
+    const safe = suppliers.map(s => ({id: s.id, name: esc(s.name), contact: esc(s.contact || ''), address: esc(s.address || ''), days: +s.lead_days}));
+    $('#suppliers').html(`<form class="post row g-2 mb-2"><input type="hidden" name="action" value="supplier"><input type="hidden" name="id" value="0">${cols([input('name','Supplier name'), input('contact','Phone','text',''), input('address','Address','text',''), input('lead_days','Delivery days','number','min="0" value="7" required')])}<div class="col-md-auto"><button class="btn btn-primary">Save supplier</button></div></form>` + table(['Name','Phone','Address','Delivery days',''], safe.map((s,i) => [s.name, s.contact, s.address, s.days, `<button class="btn btn-sm btn-light edit" data-i="${i}">Edit</button>`])));
+    $('#order').html(`<form class="post row g-2"><input type="hidden" name="action" value="order">${cols([select('supplier', safe), select('medicine', meds), input('quantity','Quantity','number','min="1" required'), input('cost','Cost per unit (Rs.)','number','min="0.01" step="0.01" required')])}<div class="col-md-auto"><button class="btn btn-primary">Place order</button></div></form>`);
+    $('#orders').html(r.orders.length ? table(['PO','Date','Supplier','Medicine','Qty','Total','Status / Receive'], r.orders.map(o => [o.id, o.date, esc(o.supplier), esc(o.medicine), o.quantity, rs(+o.total), o.status === 'Received' ? '<span class="badge bg-success">Received</span>' : `<form class="post d-flex gap-1"><input type="hidden" name="action" value="receive"><input type="hidden" name="id" value="${o.id}">${input('batch','Batch no.')}${input('expiry','Expiry date','date')}<button class="btn btn-sm btn-success">Receive</button></form>`])) : '<p>No orders yet. Add a supplier, then place an order.</p>');
+  }).fail(fail);
+}
+$(document).on('submit', '.post', function (e) {
+  e.preventDefault();
+  const button = $(this).find('button').prop('disabled', true);
+  $.post('api/purchases.php', $(this).serialize(), null, 'json').done(() => load()).fail(x => { button.prop('disabled', false); fail(x); });
+}).on('click', '.edit', function () {
+  const s = suppliers[$(this).data('i')], f = $('#suppliers form')[0];
+  for (const k of ['id','name','contact','address','lead_days']) f.elements[k].value = s[k] ?? '';
+});
