@@ -30,7 +30,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $db->commit();
     echo json_encode(['ok' => true]); exit;
 }
-$rows = $db->query("SELECT m.medicine_id id, m.name, c.category_name cat, m.price, m.min_stock min, m.image img, m.daily_sales daily,
+$rows = $db->query("SELECT m.medicine_id id, m.name, c.category_name cat, m.price, m.min_stock min, m.image img, (SELECT COALESCE(SUM(i.quantity), 0) / 14 FROM sale_items i JOIN sales s USING (sale_id) JOIN batches x USING (batch_id)
+        WHERE x.medicine_id = m.medicine_id AND s.sale_date >= CURDATE() - INTERVAL 13 DAY) daily,
     COALESCE(SUM(IF(b.expiry_date > CURDATE(), b.quantity, 0)), 0) stock,
     DATEDIFF(MIN(IF(b.quantity > 0, b.expiry_date, NULL)), CURDATE()) days
     FROM medicines m JOIN categories c USING (category_id) LEFT JOIN batches b USING (medicine_id)

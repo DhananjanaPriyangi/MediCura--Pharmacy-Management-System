@@ -16,24 +16,28 @@ const tag = m => m.stock === 0 ? '<span class="badge bg-danger">Out of stock</sp
 const list = rows => `<ul class="rows">${rows.map(([m,right]) => `<li>${thumb(m)}<span>${m.name}<small>${m.cat}</small></span>${right}</li>`).join('')}</ul>`;
 const soon = () => meds.filter(m => m.days <= 60).sort((a,b) => a.days-b.days);
 const expiry = () => list(soon().map(m => [m, `<span class="badge ${m.days < 10 ? 'bg-danger' : 'bg-warning text-dark'}">${m.days} days</span>`]));
-const week = [40,72,65,80,112,104,135], names = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-const chart = () => `<svg viewBox="0 0 640 210" class="chart"><polygon fill="#0b5ed71a" points="30,180 ${week.map((v,i) => `${30+i*96},${175-v}`).join(' ')} 606,180"/><polyline class="draw" pathLength="1" fill="none" stroke="#0b5ed7" stroke-width="3" points="${week.map((v,i) => `${30+i*96},${175-v}`).join(' ')}"/>${week.map((v,i) => `<circle cx="${30+i*96}" cy="${175-v}" r="5" fill="#0b5ed7"><title>Rs. ${v}k</title></circle><text x="${30+i*96}" y="202" text-anchor="middle">${names[i]}</text>`).join('')}</svg>`;
+let report = {days: [], top: [], recent: [], summary: {}, categories: []};
+const chart = () => { const max = Math.max(1, ...report.days.map(d => d.total)), pts = report.days.map((d,i) => [30+i*96, 175-d.total/max*140]);
+  return `<svg viewBox="0 0 640 210" class="chart" role="img" aria-label="Sales in the last 7 days"><polygon fill="#0b5ed71a" points="30,180 ${pts.join(' ')} 606,180"/><polyline class="draw" pathLength="1" fill="none" stroke="#0b5ed7" stroke-width="3" points="${pts.join(' ')}"/>${report.days.map((d,i) => `<circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="5" fill="#0b5ed7"><title>${rs(d.total)}</title></circle><text x="${pts[i][0]}" y="202" text-anchor="middle">${d.label}</text>`).join('')}</svg>`; };
+const topList = () => report.top.length ? list(report.top.map(t => [meds.find(m => m.name === esc(t.name)) || {name: esc(t.name), cat: ''}, `<b>${+t.units} sold</b>`])) : '<p>No sales this month.</p>';
+const recent = () => report.recent.length ? `<ul class="feed">${report.recent.map(r => `<li>Sale #${r.sale}: ${rs(+r.total)}<small>${r.date}</small></li>`).join('')}</ul>` : '<p>No sales yet.</p>';
 const donut = () => { const n = meds.length, out = meds.filter(m => !m.stock).length, low = meds.filter(m => m.stock && m.stock < m.min).length; let at = 25;
   const parts = [['In stock',n-out-low,'#0b5ed7'],['Low stock',low,'#f5a623'],['Out of stock',out,'#e53935']];
   const arcs = parts.map(([,v,c]) => { const p = v/n*100, a = `<circle r="15.9" cx="21" cy="21" fill="none" stroke="${c}" stroke-width="6" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${at}"/>`; at -= p; return a; }).join('');
   return `<div class="donut"><svg viewBox="0 0 42 42">${arcs}<text x="21" y="23" text-anchor="middle">${Math.round((n-out-low)/n*100)}%</text></svg><ul>${parts.map(([l,v,c]) => `<li><em style="background:${c}"></em>${l}: <b>${v}</b></li>`).join('')}</ul></div>`; };
 const tiles = sell => `<div class="chips">${['All',...Object.keys(colors)].map(c => `<button class="${c === category ? 'on' : ''}" data-cat="${c}">${c}</button>`).join('')}</div><div class="grid">${meds.map((m,i) => category !== 'All' && m.cat !== category ? '' : `<button class="tile" data-i="${i}" data-name="${m.name.toLowerCase()}" ${sell && m.stock ? '' : sell ? 'disabled' : ''}><img src="${pic(m)}" alt=""><b>${m.name}</b><strong>${rs(m.price)}</strong><small>${m.stock} in stock</small>${tag(m)}</button>`).join('')}</div>`;
-const low = () => meds.filter(m => m.daily*14 > m.stock);
+const low = () => meds.filter(m => m.stock < m.min || m.daily*14 > m.stock);
+const suggest = m => Math.ceil(Math.max(m.min, m.daily*14) - m.stock);
 const views = {
-  dashboard: ['Dashboard', () => stat('🛒',rs(totals.today),"Today's sales") + stat('📈',rs(totals.month),'This month') + stat('💊',meds.length,'Medicines') + stat('⚠️',low().length,'Need restocking') + card('Sales overview', chart(), 8) + card('Inventory status', donut(), 4) + card('Expiring soon', expiry(), 4) + card('Top selling', list([...meds].sort((a,b) => b.daily-a.daily).slice(0,5).map(m => [m, `<b>${m.daily}/day</b>`])), 4) + card('Recent activity', '<ul class="feed"><li>New sale completed<small>2 min ago</small></li><li>Stock updated<small>5 min ago</small></li><li>Purchase order placed<small>10 min ago</small></li></ul>', 4)],
+  dashboard: ['Dashboard', () => stat('🛒',rs(totals.today),"Today's sales") + stat('📈',rs(totals.month),'This month') + stat('💊',meds.length,'Medicines') + stat('⚠️',low().length,'Need restocking') + card('Sales overview', chart(), 8) + card('Inventory status', donut(), 4) + card('Expiring soon', expiry(), 4) + card('Top selling this month', topList(), 4) + card('Recent sales', recent(), 4)],
   medicines: ['Medicine Management', () => (canEdit ? card('Add or edit a medicine', form()) : '') + card('All medicines', tiles(false))],
   sales: ['Point of Sale', () => card('Choose medicines', tiles(true), 8) + card('Current bill', '<select id="buyer" class="form-select mb-2" aria-label="Customer"><option value="0">Walk-in customer</option></select><div id="bill"></div>', 4)],
   inventory: ['Inventory Management', () => card('Stock levels', table(['','Medicine','Category','Price','Stock','Expiry','Status'], meds.map(m => [thumb(m),m.name,m.cat,rs(m.price),m.stock,m.days === 9999 ? '-' : date(m.days),tag(m)])))],
   expiry: ['Expiry Alerts', () => card(`${soon().length} medicines expire within 60 days`, expiry())],
   purchasing: ['Purchasing Management', () => card('Suppliers', '<div id="suppliers">Loading...</div>') + card('New purchase order', '<div id="order"></div>') + card('Purchase orders', '<div id="orders"></div>')],
   customers: ['Customer Records', () => card('Add or edit a customer', '<form id="custForm" class="row g-2"><input type="hidden" name="id" value="0"><div class="col-md"><input class="form-control" name="name" placeholder="Customer name" aria-label="Customer name" required></div><div class="col-md"><input class="form-control" name="phone" placeholder="Phone number" aria-label="Phone number" required></div><div class="col-md-auto"><button class="btn btn-primary">Save customer</button></div></form>') + card('Customers', '<div id="customers">Loading...</div>') + card('Purchase history', '<div id="history">Click History beside a customer.</div>')],
-  reports: ['Reports & Analytics', () => stat('💰','Rs. 2,45,000','Total sales') + stat('📊','Rs. 1,20,000','Profit') + stat('🚀','38%','Growth') + stat('🧾','312','Bills') + card('Sales trend', chart(), 8) + card('Stock health', donut(), 4)],
-  intelligence: ['Smart Recommendations', () => card('Restock to cover 14 days of sales', table(['','Medicine','Stock','Daily sales','Suggested order'], low().map(m => [thumb(m),m.name,m.stock,m.daily,`<b>${m.daily*14-m.stock} units</b>`])))]
+  reports: ['Reports & Analytics', () => { const s = report.summary; return stat('💰', rs(+s.sales || 0), 'Sales this month') + stat('📊', rs(+s.profit || 0), 'Profit this month') + stat('🧾', +s.bills || 0, 'Bills') + stat('💊', +s.units || 0, 'Units sold') + card('Sales, last 7 days', chart(), 8) + card('Sales by category', table(['Category','Amount'], report.categories.map(c => [esc(c.name), rs(+c.amount)])), 4) + card('Top medicines', topList(), 8) + card('Export', '<a class="btn btn-primary" href="api/reports.php?format=xml">Export to XML</a>', 4); }],
+  intelligence: ['Smart Recommendations', () => card('Restock to cover 14 days of sales', table(['','Medicine','Stock','Daily sales','Suggested order'], low().map(m => [thumb(m),m.name,m.stock,m.daily.toFixed(1),`<b>${suggest(m)} units</b>`])))]
 };
 function bill() {
   const ids = Object.keys(cart), total = ids.reduce((s,i) => s + cart[i]*meds[i].price, 0);
@@ -76,7 +80,7 @@ function load(then) {
   $.getJSON('api/medicines.php').done(r => {
     totals = r.totals;
     meds = r.medicines.map(m => ({id: +m.id, name: esc(m.name), cat: esc(m.cat), price: +m.price, stock: +m.stock, min: +m.min, days: m.days === null ? 9999 : +m.days, daily: +m.daily, img: m.img}));
-    show(); if (then) then();
+    $.getJSON('api/reports.php').done(data => { report = {...report, ...data}; show(); if (then) then(); }).fail(fail);
   }).fail(() => $('#view').html('<div class="alert alert-danger">Cannot load data. Start MySQL and import step2.sql.</div>'));
 }
 $(window).on('hashchange', show); load();
